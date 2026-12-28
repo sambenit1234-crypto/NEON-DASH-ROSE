@@ -28,17 +28,13 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platforms;android-35
-            build-tools;35.0.0
-          accept-android-sdk-licenses: true
-      
-        
+
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
 
       - name: Extract Android project
         run: |
-          unzip NEON_DASH_ROSE_Android_Project_FIXED.zip -d project
+          unzip -o NEON_DASH_ROSE_Android_Project_FIXED.zip -d project
 
       - name: Build APK
         run: gradle -p project assembleDebug
