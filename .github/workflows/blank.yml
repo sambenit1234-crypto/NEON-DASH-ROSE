@@ -38,18 +38,18 @@ jobs:
 
       - name: Extract game project ZIP
         run: |
-          ZIP_FILE="NEON_DASH_ROSE_ANDROID_EXPORT_CONFIG_FIXED.zip"
+          ZIP_FILE=$(find . -maxdepth 1 -type f -name "*.zip" | head -n 1)
 
-          if [ ! -f "$ZIP_FILE" ]; then
+          if [ -z "$ZIP_FILE" ]; then
             echo "ERROR: Game project ZIP not found"
-            find . -maxdepth 1 -name "*.zip" -print
             exit 1
           fi
 
+          echo "Found game ZIP: $ZIP_FILE"
           unzip -o "$ZIP_FILE" -d .
 
           if [ ! -f project.godot ]; then
-            echo "ERROR: project.godot not found"
+            echo "ERROR: project.godot not found after extraction"
             find . -name project.godot -print
             exit 1
           fi
