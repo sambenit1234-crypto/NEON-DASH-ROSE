@@ -45,7 +45,6 @@ jobs:
       - name: Extract game project ZIP
         run: |
           ZIP_FILE=$(find . -type f -iname '*.zip' ! -path './.git/*' | head -n 1)
-
           if [ -z "$ZIP_FILE" ]; then
             echo "ERROR: Game project ZIP not found"
             exit 1
@@ -55,7 +54,6 @@ jobs:
           unzip -q "$ZIP_FILE" -d extracted
 
           PROJECT_DIR=$(find extracted -type f -name project.godot -printf '%h\n' | head -n 1)
-
           if [ -z "$PROJECT_DIR" ]; then
             echo "ERROR: project.godot not found inside ZIP"
             exit 1
@@ -72,9 +70,10 @@ jobs:
           unzip -q godot/godot.zip -d godot
           chmod +x godot/Godot_v4.3-stable_linux.x86_64
 
-      - name: Install ALL Godot Android export templates
+      - name: Install Godot Android export templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O godot/templates.tpz
+
           mkdir -p godot/templates
           unzip -q godot/templates.tpz -d godot/templates
 
@@ -82,12 +81,14 @@ jobs:
           mkdir -p "$TEMPLATE_DIR"
 
           cp -a godot/templates/templates/. "$TEMPLATE_DIR/"
+          echo "4.3.stable" > "$TEMPLATE_DIR/version.txt"
 
-          echo "Installed templates:"
-          ls -la "$TEMPLATE_DIR"
+          echo "Checking template files:"
+          ls -lh "$TEMPLATE_DIR"
 
-          test -f "$TEMPLATE_DIR/android_source.zip"
-          test -f "$TEMPLATE_DIR/android_debug.apk"
+          test -s "$TEMPLATE_DIR/android_source.zip"
+          test -s "$TEMPLATE_DIR/android_debug.apk"
+          test -s "$TEMPLATE_DIR/android_release.apk"
 
       - name: Import Godot project
         run: |
