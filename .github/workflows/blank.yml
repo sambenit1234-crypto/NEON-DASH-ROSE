@@ -1,5 +1,5 @@
 
-name: Build NEON DASH ROSE 3D Jungle Android APK
+name: NEON DASH ROSE Android Build
 
 on:
   workflow_dispatch:
@@ -9,10 +9,7 @@ on:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
-
-    env:
-      ANDROID_HOME: /usr/local/lib/android/sdk
+    runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout repository
@@ -22,103 +19,99 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: 17
+          java-version: "17"
 
-      - name: Accept Android SDK licenses
-        run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
-          if [ -z "$SDKMANAGER" ]; then
-            echo "ERROR: sdkmanager not found"
-            exit 1
-          fi
-          yes | "$SDKMANAGER" --licenses
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
 
       - name: Install Android SDK packages
         run: |
-          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
-          "$SDKMANAGER" --install \
-            "platform-tools" \
-            "platforms;android-35" \
-            "build-tools;35.0.0" \
-            "ndk;27.2.12479018"
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+          yes | sdkmanager --licenses
 
       - name: Extract game project ZIP
         run: |
-          ZIP_FILE=$(find . -type f -iname '*.zip' ! -path './.git/*' | head -n 1)
-          if [ -z "$ZIP_FILE" ]; then
-            echo "ERROR: Game project ZIP not found"
+          ZIP_FILE="NEON_DASH_ROSE_ANDROID_EXPORT_CONFIG_FIXED.zip"
+
+          if [ ! -f "$ZIP_FILE" ]; then
+            echo "ERROR: Expected game ZIP not found: $ZIP_FILE"
+            echo "ZIP files in repository:"
+            find . -maxdepth 1 -name "*.zip" -print
             exit 1
           fi
 
-          mkdir -p extracted
-          unzip -q "$ZIP_FILE" -d extracted
+          unzip -o "$ZIP_FILE" -d .
 
-          PROJECT_DIR=$(find extracted -type f -name project.godot -printf '%h\n' | head -n 1)
-          if [ -z "$PROJECT_DIR" ]; then
-            echo "ERROR: project.godot not found inside ZIP"
-            exit 1
-          fi
-
-          cp -a "$PROJECT_DIR"/. .
-          rm -rf extracted
-          test -f project.godot
-          test -f export_presets.cfg
-
-      - name: Configure Android export
-        run: |
-          sed -i 's/gradle_build\/use_gradle_build=true/gradle_build\/use_gradle_build=false/' export_presets.cfg
-
-          echo "Checking Android export preset:"
-          grep "gradle_build/use_gradle_build" export_presets.cfg
-
-          if grep -q "gradle_build/use_gradle_build=true" export_presets.cfg; then
-            echo "ERROR: Gradle build is still enabled"
+          if [ ! -f "project.godot" ]; then
+            echo "ERROR: project.godot not found after extraction"
+            find . -name project.godot -print
             exit 1
           fi
 
       - name: Download Godot 4.3
         run: |
           mkdir -p godot
-          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip -O godot/godot.zip
-          unzip -q godot/godot.zip -d godot
+          curl -L --fail \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip \
+            -o godot.zip
+          unzip -o godot.zip -d godot
           chmod +x godot/Godot_v4.3-stable_linux.x86_64
 
       - name: Install Godot Android export templates
         run: |
-          wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O godot/templates.tpz
+          mkdir -p "$HOME/.local/share/godot/export_templates/4.3.stable"
 
-          mkdir -p godot/templates
-          unzip -q godot/templates.tpz -d godot/templates
+          curl -L --fail \
+            https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz \
+            -o templates.tpz
 
-          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
-          mkdir -p "$TEMPLATE_DIR"
+          unzip -o templates.tpz -d templates
 
-          cp -a godot/templates/templates/. "$TEMPLATE_DIR/"
-          echo "4.3.stable" > "$TEMPLATE_DIR/version.txt"
+          cp -r templates/templates/. \
+            "$HOME/.local/share/godot/export_templates/4.3.stable/"
 
-          test -s "$TEMPLATE_DIR/android_debug.apk"
-          test -s "$TEMPLATE_DIR/android_release.apk"
-          test -s "$TEMPLATE_DIR/android_source.zip"
+          ls -la "$HOME/.local/share/godot/export_templates/4.3.stable/"
 
-          echo "Android templates installed successfully"
+      - name: Configure Godot Android SDK and Java paths
+        run: |
+          mkdir -p "$HOME/.config/godot"
+
+          cat > "$HOME/.config/godot/editor_settings-4.tres" <<EOF
+          [gd_resource type="EditorSettings" format=3]
+
+          [resource]
+
+          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/java_sdk_path = "$JAVA_HOME"
+          EOF
+
+          echo "Android SDK: $ANDROID_HOME"
+          echo "Java SDK: $JAVA_HOME"
 
       - name: Import Godot project
         run: |
-          godot/Godot_v4.3-stable_linux.x86_64 --headless --editor --path . --quit
+          godot/Godot_v4.3-stable_linux.x86_64 \
+            --headless --editor --path . --quit
 
       - name: Build debug APK
         run: |
           mkdir -p build
-          godot/Godot_v4.3-stable_linux.x86_64 --headless --path . --export-debug "Android" build/NEON_DASH_ROSE_JUNGLE_DEBUG.apk
+
+          godot/Godot_v4.3-stable_linux.x86_64 \
+            --headless --verbose --path . \
+            --export-debug "Android" \
+            build/NEON_DASH_ROSE_REAL_3D.apk
+
+          test -s build/NEON_DASH_ROSE_REAL_3D.apk
 
       - name: Verify APK
         run: |
-          test -s build/NEON_DASH_ROSE_JUNGLE_DEBUG.apk
-          ls -lh build/NEON_DASH_ROSE_JUNGLE_DEBUG.apk
+          ls -lh build/NEON_DASH_ROSE_REAL_3D.apk
+          file build/NEON_DASH_ROSE_REAL_3D.apk
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: NEON-DASH-ROSE-JUNGLE-DEBUG-APK
-          path: build/NEON_DASH_ROSE_JUNGLE_DEBUG.apk
+          name: NEON-DASH-ROSE-Android-APK
+          path: build/NEON_DASH_ROSE_REAL_3D.apk
           if-no-files-found: error
