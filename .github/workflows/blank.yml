@@ -1,9 +1,11 @@
-name: Build Android APK
+
+name: Build Android Game
 
 on:
-  push:
-    branches: [ "main" ]
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 jobs:
   build:
@@ -17,38 +19,31 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: '17'
 
       - name: Set up Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: '8.9'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
 
+      - name: Accept SDK licenses
+        run: yes | sdkmanager --licenses
+
       - name: Install Android SDK packages
         run: |
-          yes | sdkmanager --licenses
-          sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          sdkmanager "platform-tools"
+          sdkmanager "platforms;android-35"
+          sdkmanager "build-tools;35.0.0"
 
       - name: Extract game project ZIP
         run: |
-          ZIP_FILE="NEON_DASH_ROSE_LANDSCAPE_MYSTERY_HUNT_V2.zip"
-          if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: $ZIP_FILE not found in the repository root."
-            echo "Please upload the project ZIP to the repository root."
-            exit 1
-          fi
-          mkdir -p project
-          unzip -o "$ZIP_FILE" -d project
-          PROJECT_DIR="$(find project -name settings.gradle.kts -type f -print -quit | xargs dirname)"
-          if [ -z "$PROJECT_DIR" ] || [ ! -f "$PROJECT_DIR/settings.gradle.kts" ]; then
-            echo "ERROR: settings.gradle.kts was not found inside the ZIP."
-            echo "The ZIP must contain the Android project files and app folder."
-            exit 1
-          fi
-          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          unzip -o NEON_DASH_ROSE_LANDSCAPE_MYSTERY_HUNT_V2.zip -d project
+          PROJECT_DIR=$(find project -name settings.gradle.kts -printf '%h\n' | head -n 1)
+          echo "PROJECT_DIR=$PROJECT_DIR" >> $GITHUB_ENV
+          test -n "$PROJECT_DIR"
 
       - name: Build debug APK
         run: gradle -p "$PROJECT_DIR" assembleDebug
@@ -56,6 +51,5 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: NEON-DASH-ROSE-debug-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
-          if-no-files-found: error
+          name: NEON-DASH-ROSE-APK
+          path: project/**/app/build/outputs/apk/debug/app-debug.apk
