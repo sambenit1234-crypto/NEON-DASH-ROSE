@@ -26,11 +26,11 @@ jobs:
 
       - name: Accept Android SDK licenses
         run: |
-          SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          if [ ! -f "$SDKMANAGER" ]; then
-            SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | head -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found"
+            exit 1
           fi
-          echo "Using SDK Manager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses
 
       - name: Install Android SDK packages
@@ -62,6 +62,7 @@ jobs:
           fi
 
           cp -a "$PROJECT_DIR"/. .
+          rm -rf extracted
           test -f project.godot
 
       - name: Download Godot 4.3
@@ -71,13 +72,22 @@ jobs:
           unzip -q godot/godot.zip -d godot
           chmod +x godot/Godot_v4.3-stable_linux.x86_64
 
-      - name: Download Godot Android export templates
+      - name: Install ALL Godot Android export templates
         run: |
           wget -q https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_export_templates.tpz -O godot/templates.tpz
-          mkdir -p ~/.local/share/godot/export_templates/4.3.stable
+          mkdir -p godot/templates
           unzip -q godot/templates.tpz -d godot/templates
-          cp godot/templates/templates/android_debug.apk ~/.local/share/godot/export_templates/4.3.stable/
-          cp godot/templates/templates/android_release.apk ~/.local/share/godot/export_templates/4.3.stable/
+
+          TEMPLATE_DIR="$HOME/.local/share/godot/export_templates/4.3.stable"
+          mkdir -p "$TEMPLATE_DIR"
+
+          cp -a godot/templates/templates/. "$TEMPLATE_DIR/"
+
+          echo "Installed templates:"
+          ls -la "$TEMPLATE_DIR"
+
+          test -f "$TEMPLATE_DIR/android_source.zip"
+          test -f "$TEMPLATE_DIR/android_debug.apk"
 
       - name: Import Godot project
         run: |
