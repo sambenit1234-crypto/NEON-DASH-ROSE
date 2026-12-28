@@ -22,28 +22,34 @@ jobs:
           java-version: "17"
 
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools"
 
       - name: Install Android SDK packages
         run: |
-          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
-          yes | sdkmanager --licenses
+          sdkmanager --sdk_root="$ANDROID_SDK_ROOT" \
+            "platform-tools" \
+            "platforms;android-34" \
+            "build-tools;34.0.0" \
+            "cmdline-tools;latest" \
+            "cmake;3.10.2.4988404" \
+            "ndk;23.2.8568313"
 
       - name: Extract game project ZIP
         run: |
           ZIP_FILE="NEON_DASH_ROSE_ANDROID_EXPORT_CONFIG_FIXED.zip"
 
           if [ ! -f "$ZIP_FILE" ]; then
-            echo "ERROR: Expected game ZIP not found: $ZIP_FILE"
-            echo "ZIP files in repository:"
+            echo "ERROR: Game project ZIP not found"
             find . -maxdepth 1 -name "*.zip" -print
             exit 1
           fi
 
           unzip -o "$ZIP_FILE" -d .
 
-          if [ ! -f "project.godot" ]; then
-            echo "ERROR: project.godot not found after extraction"
+          if [ ! -f project.godot ]; then
+            echo "ERROR: project.godot not found"
             find . -name project.godot -print
             exit 1
           fi
@@ -51,9 +57,11 @@ jobs:
       - name: Download Godot 4.3
         run: |
           mkdir -p godot
+
           curl -L --fail \
             https://github.com/godotengine/godot/releases/download/4.3-stable/Godot_v4.3-stable_linux.x86_64.zip \
             -o godot.zip
+
           unzip -o godot.zip -d godot
           chmod +x godot/Godot_v4.3-stable_linux.x86_64
 
@@ -81,11 +89,11 @@ jobs:
 
           [resource]
 
-          export/android/android_sdk_path = "$ANDROID_HOME"
+          export/android/android_sdk_path = "$ANDROID_SDK_ROOT"
           export/android/java_sdk_path = "$JAVA_HOME"
           EOF
 
-          echo "Android SDK: $ANDROID_HOME"
+          echo "Android SDK: $ANDROID_SDK_ROOT"
           echo "Java SDK: $JAVA_HOME"
 
       - name: Import Godot project
